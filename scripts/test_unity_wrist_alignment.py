@@ -30,11 +30,7 @@ sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
 )
 
-from simple.teleop.unity.wrist_alignment import (
-    align_wrist_frames,
-    install_body_frame_rotation,
-    solve_alignment,
-)
+from simple.teleop.unity.wrist_alignment import align_wrist_frames, solve_alignment
 
 failures = 0
 
@@ -325,73 +321,6 @@ def test_alignment_needs_calibration_first() -> None:
     check("preprocessador nao calibrado devolve vazio", align_wrist_frames(pre) == {})
 
 
-def test_body_frame_rotation() -> None:
-    """The operator's roll must become the robot's roll, not its pitch.
-
-    This is the case that reached the operator before any test did: with the
-    world-faithful rotation the alignment produces on its own, a roll about the
-    operator's forearm turned the robot's hand downwards, because the robot's
-    hand sits roughly 74 degrees away from the operator's. Here the hand frames
-    are mirrored, which is what makes a world-frame rotation land differently on
-    each arm.
-    """
-    print()
-    print("[7] A rotacao chega no frame da mao, nao do mundo")
-
-    hands = g1_like_hands()
-    start = operator_wrists(np.eye(3))
-
-    pre = FakeWristsPreProcessor(hands)
-    pre.calibrate(start, "vuer")
-    align_wrist_frames(pre)
-    install_body_frame_rotation(pre)
-
-    rest = pre(start)
-    turned = pre(operator_wrists(rotation("x", 30.0)))
-
-    for ee_name in hands:
-        hand_rotation = hands[ee_name][:3, :3]
-        delta = turned[ee_name][:3, :3] @ rest[ee_name][:3, :3].T
-
-        # Rolling about the operator's own x has to come out as a roll about the
-        # hand's own x, which in the world is the hand frame's first column.
-        wanted = hand_rotation @ rotation("x", 30.0) @ hand_rotation.T
-        check(
-            f"{ee_name}: roll do operador vira roll da mao",
-            np.allclose(delta, wanted, atol=1e-9),
-            f"eixo esperado no mundo {np.round(hand_rotation[:, 0], 3)}",
-        )
-
-    # The whole point of the original alignment must survive this.
-    pre2 = FakeWristsPreProcessor(g1_like_hands())
-    pre2.calibrate(start, "vuer")
-    align_wrist_frames(pre2)
-    install_body_frame_rotation(pre2)
-    moved = pre2(operator_wrists_at(np.eye(3), [0.0, 0.0, 0.3]))
-    base = pre2(start)
-    for ee_name in hands:
-        shift = moved[ee_name][:3, 3] - base[ee_name][:3, 3]
-        check(
-            f"{ee_name}: translacao continua 1:1",
-            np.allclose(shift, [0.0, 0.0, 0.3], atol=1e-9),
-            str(np.round(shift, 3)),
-        )
-
-    check(
-        "instalar duas vezes nao empilha wrappers",
-        install_body_frame_rotation(pre) is False,
-    )
-
-
-def operator_wrists_at(rot: np.ndarray, shift) -> dict:
-    """Both controllers turned by ``rot`` and moved by ``shift``."""
-    shift = np.asarray(shift, dtype=np.float64)
-    return {
-        "left": pose(rot, np.array([0.3, 0.2, 0.0]) + shift),
-        "right": pose(rot, np.array([0.3, -0.2, 0.0]) + shift),
-    }
-
-
 def main() -> int:
     test_solve_alignment()
     test_hardcoded_corrections_break_one_arm()
@@ -399,7 +328,6 @@ def main() -> int:
     test_alignment_maps_rotation_too()
     test_grip_offset_survives_the_differential()
     test_alignment_needs_calibration_first()
-    test_body_frame_rotation()
 
     print("\nTodos os testes passaram." if not failures else f"\n{failures} FALHA(S).")
     return 1 if failures else 0

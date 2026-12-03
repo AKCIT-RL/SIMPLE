@@ -273,7 +273,6 @@ def main(
     unity_unordered: Annotated[bool, typer.Option()] = False,
     unity_teleop: Annotated[bool, typer.Option()] = False,
     unity_wrist_correction: Annotated[bool, typer.Option()] = True,
-    unity_body_frame_rotation: Annotated[bool, typer.Option()] = True,
     unity_grip_offset: Annotated[str, typer.Option()] = "",
 ):
     assert sim_mode in ["mujoco"], f"Invalid sim_mode {sim_mode} for teleop."
@@ -327,10 +326,7 @@ def main(
 
         unity_source = UnityTrackerSource(grip_offset=grip_offset)
         agent = UnityDecoupledAgent(
-            robot,
-            unity_source,
-            wrist_correction=unity_wrist_correction,
-            body_frame_rotation=unity_body_frame_rotation,
+            robot, unity_source, wrist_correction=unity_wrist_correction
         )
     else:
         agent = VuerDecoupledAgent(robot)

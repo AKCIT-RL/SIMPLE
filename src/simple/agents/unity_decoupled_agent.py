@@ -72,10 +72,7 @@ from simple.teleop.unity.streamer import (
     UnityTrackerSource,
     attach_unity_streamer,
 )
-from simple.teleop.unity.wrist_alignment import (
-    align_wrist_frames,
-    install_body_frame_rotation,
-)
+from simple.teleop.unity.wrist_alignment import align_wrist_frames
 
 
 class UnityDecoupledAgent(VuerDecoupledAgent):
@@ -94,12 +91,10 @@ class UnityDecoupledAgent(VuerDecoupledAgent):
         robot: G1Sonic,
         source: UnityTrackerSource,
         wrist_correction: bool = True,
-        body_frame_rotation: bool = True,
     ) -> None:
         # Exposed because confirming it needs a headset and a robot, and an
         # edit-and-rebuild per comparison is a poor trade for one argument.
         self._wrist_correction = wrist_correction
-        self._body_frame_rotation = body_frame_rotation
 
         self._unity_source = source
         self._buttons = UnityButtonPoller(source)
@@ -137,15 +132,6 @@ class UnityDecoupledAgent(VuerDecoupledAgent):
             aligned = align_wrist_frames(pre_processor)
             for ee_name in aligned:
                 print(f"[UnityDecoupled] Wrist frame aligned for {ee_name}.")
-            # After the alignment, never before: it reads the alignment the
-            # line above installs to recover the operator's own delta.
-            if self._body_frame_rotation and install_body_frame_rotation(
-                pre_processor
-            ):
-                print(
-                    "[UnityDecoupled] Hand rotation delivered in the hand's "
-                    "frame, not the world's."
-                )
 
         streamer.calibrate = calibrate_and_align
 
